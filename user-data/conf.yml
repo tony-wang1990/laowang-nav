@@ -125,6 +125,10 @@ sections:
         description: Google Gemini大模型
         icon: https://www.gstatic.com/lamda/images/gemini_sparkle_aurora_33f86dc0c0257da337c63.svg
         url: https://gemini.google.com
+      - title: Muse
+        description: Meta 个人 AI 智能体 | 邀请码 57ROU5，双方各得 10 亿额度
+        icon: https://muse.ai/favicon.ico
+        url: https://muse.ai/join
       - title: 阿里千问
         description: 阿里云千问大模型
         icon: https://g.alicdn.com/qwenweb/qwen-ai-fe/0.0.11/favicon.ico
