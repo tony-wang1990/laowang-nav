@@ -42,6 +42,20 @@ const certificateInfo = (response) => {
 const makeRequest = (targetUrl, method) => new Promise((resolve) => {
   const parsed = new URL(targetUrl);
   const transport = parsed.protocol === 'https:' ? https : http;
+  // Guard against double-settling: a response 'error' and 'end' (or a
+  // request 'error' after 'timeout') must only resolve the promise once.
+  let settled = false;
+  const finish = (result) => {
+    if (!settled) {
+      settled = true;
+      resolve(result);
+    }
+  };
+  // A malformed Location header (e.g. "http://exa mple.com") makes
+  // new URL() throw inside the response callback, which used to be an
+  // uncaught exception that could crash the server process. Treat it
+  // as "no redirect" instead, so the link is reported, not fatal.
+  let redirectTo = '';
   const request = transport.request(parsed, {
     method,
     timeout: REQUEST_TIMEOUT,
@@ -50,24 +64,38 @@ const makeRequest = (targetUrl, method) => new Promise((resolve) => {
       accept: '*/*',
     },
   }, (response) => {
+    try {
+      redirectTo = response.headers.location
+        ? new URL(response.headers.location, parsed).toString()
+        : '';
+    } catch (e) {
+      redirectTo = '';
+    }
     const result = {
       protocol: parsed.protocol,
       statusCode: response.statusCode || 0,
       statusText: response.statusMessage || '',
-      redirectTo: response.headers.location
-        ? new URL(response.headers.location, parsed).toString()
-        : '',
+      redirectTo,
       ...certificateInfo(response),
     };
     response.resume();
-    response.on('end', () => resolve(result));
+    response.on('end', () => finish(result));
+    response.on('error', (error) => {
+      finish({
+        protocol: parsed.protocol,
+        statusCode: 0,
+        statusText: '',
+        error: error.message,
+        code: error.code || 'RESPONSE_ERROR',
+      });
+    });
   });
 
   request.on('timeout', () => {
     request.destroy(new Error('Request timed out'));
   });
   request.on('error', (error) => {
-    resolve({
+    finish({
       protocol: parsed.protocol,
       statusCode: 0,
       statusText: '',

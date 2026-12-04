@@ -10,6 +10,10 @@ const { assertHostAllowed } = require('./ssrf-guard');
 /* Fallback redirect cap when the caller does not pass a numeric maxRedirects */
 const DEFAULT_MAX_REDIRECTS = 5;
 
+/* Cap for a single status-check hop. Without a timeout a hung target
+ * leaves the request (and the frontend status indicator) hanging forever. */
+const STATUS_CHECK_TIMEOUT_MS = 10000;
+
 const parseMaxRedirects = (value) => {
   const parsed = parseInt(value, 10);
   if (Number.isNaN(parsed) || parsed < 0) return DEFAULT_MAX_REDIRECTS;
@@ -83,6 +87,7 @@ const makeRequest = async (url, options, render) => {
         headers,
         maxRedirects: 0,
         validateStatus: () => true,
+        timeout: STATUS_CHECK_TIMEOUT_MS,
       });
     } catch (error) {
       return { kind: 'error', error };
@@ -169,11 +174,17 @@ const immediateError = (render) => {
   }));
 };
 
-/* Main function, will check if a URL present, and call function */
+/* Main function, will check if a URL present, and call function.
+ * Parameter decoding is guarded: decodeURIComponent throws URIError on a
+ * malformed %-sequence (e.g. a target URL containing a literal %), and an
+ * uncaught throw here used to leave the HTTP request hanging with no
+ * response. Malformed input now renders a friendly error instead. */
 module.exports = (paramStr, render) => {
   if (!paramStr || !paramStr.includes('=')) {
     immediateError(render);
-  } else {
+    return;
+  }
+  try {
     // Prepare the parameters, which are got from the URL
     const params = new URLSearchParams(paramStr);
     const url = decodeURIComponent(params.get('url'));
@@ -181,7 +192,10 @@ module.exports = (paramStr, render) => {
     const maxRedirects = decodeURIComponent(params.get('maxRedirects')) || 0;
     const headers = decodeHeaders(params.get('headers'));
     const enableInsecure = !!params.get('enableInsecure');
-    if (!url || url === 'undefined') immediateError(render);
+    if (!url || url === 'undefined') {
+      immediateError(render);
+      return;
+    }
     const options = {
       headers, enableInsecure, acceptCodes, maxRedirects,
     };
@@ -191,5 +205,10 @@ module.exports = (paramStr, render) => {
         message: `❌ Service check failed: ${e.message || 'unexpected error'}`,
       }));
     });
+  } catch (e) {
+    render(JSON.stringify({
+      successStatus: false,
+      message: `❌ Invalid status-check parameters: ${e.message || 'malformed URL encoding'}`,
+    }));
   }
 };

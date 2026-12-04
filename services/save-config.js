@@ -8,6 +8,27 @@ const fsPromises = require('fs').promises;
 const path = require('path');
 
 module.exports = async (newConfig, render) => {
+  // Render at most once: the old flow rendered on backup failure, then
+  // still attempted the write and rendered again (success or failure),
+  // so server.js called res.end() twice on one request.
+  let rendered = false;
+  const renderOnce = (message) => {
+    if (!rendered) {
+      rendered = true;
+      render(message);
+    }
+  };
+
+  // Reject malformed payloads early: without a config string the write
+  // below threw a TypeError, which rejected this async function with no
+  // response sent (server.js does not await it).
+  if (!newConfig || typeof newConfig.config !== 'string') {
+    renderOnce(JSON.stringify({
+      success: false,
+      message: 'Unable to save config: request body must include a config string',
+    }));
+    return;
+  }
   /* Either returns nothing (if using default path), or strips navigational characters from path */
   const makeSafeFileName = (configObj) => {
     if (!configObj || !configObj.filename) return undefined;
@@ -41,30 +62,38 @@ module.exports = async (newConfig, render) => {
   const getSuccessMessage = () => `Successfully backed up ${settings.defaultFile} to`
     + ` ${backupFilePath}, and updated the contents of ${defaultFilePath}`;
 
-  // Encoding options for writing to conf file
-  const writeFileOptions = { encoding: 'utf8' };
-
   // Prepare the response returned by the API
   const getRenderMessage = (success, errorMsg) => JSON.stringify({
     success,
     message: !success ? errorMsg : getSuccessMessage(),
   });
 
-  // Create a backup of current config, and if backup dir doesn't yet exist, create it
-  await fsPromises
+  // Encoding options for writing to conf file
+  const writeFileOptions = { encoding: 'utf8' };
+
+  // Create a backup of current config, and if backup dir doesn't yet exist, create it.
+  // If the backup fails, stop here: writing new content without a backup
+  // would risk losing the working config.
+  const backupFailed = await fsPromises
     .mkdir(settings.backupLocation, { recursive: true })
     .then(() => fsPromises.copyFile(defaultFilePath, backupFilePath))
-    .catch((error) => render(
-      getRenderMessage(false, `Unable to backup ${settings.defaultFile}: ${error}`),
-    ));
+    .then(() => false)
+    .catch((error) => {
+      renderOnce(getRenderMessage(false, `Unable to backup ${settings.defaultFile}: ${error}`));
+      return true;
+    });
+  if (backupFailed) return;
 
   // Writes the new content to the conf.yml file
-  await fsPromises
-    .writeFile(defaultFilePath, newConfig.config.toString(), writeFileOptions)
-    .catch((error) => render(
-      getRenderMessage(false, `Unable to write to ${settings.defaultFile}: ${error}`),
-    ));
+  const writeFailed = await fsPromises
+    .writeFile(defaultFilePath, newConfig.config, writeFileOptions)
+    .then(() => false)
+    .catch((error) => {
+      renderOnce(getRenderMessage(false, `Unable to write to ${settings.defaultFile}: ${error}`));
+      return true;
+    });
+  if (writeFailed) return;
 
   // If successful, then render hasn't yet been called- call it
-  await render(getRenderMessage(true));
+  renderOnce(getRenderMessage(true));
 };

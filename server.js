@@ -117,15 +117,14 @@ const getLocalIp = () => {
 
 /* Gets the users local IP and port, then calls to print welcome message */
 const printWelcomeMessage = () => {
-  try {
-    getLocalIp().then(({ address }) => {
-      const ip = process.env.HOST || address || 'localhost';
-      console.log(printMessage(ip, port, isDocker)); // eslint-disable-line no-console
-    });
-  } catch (e) {
-    // No clue what could of gone wrong here, but print fallback message if above failed
+  getLocalIp().then(({ address }) => {
+    const ip = process.env.HOST || address || 'localhost';
+    console.log(printMessage(ip, port, isDocker)); // eslint-disable-line no-console
+  }).catch(() => {
+    // DNS lookup can fail (e.g. no hostname resolution); fall back to a
+    // plain message instead of an unhandled promise rejection.
     console.log(`LaoWang Nav server has started (${port})`); // eslint-disable-line no-console
-  }
+  });
 };
 
 /* Just console.warns an error */
@@ -158,13 +157,25 @@ function customAuthorizer(username, password) {
   if (password.startsWith('Bearer ')) {
     const token = password.slice('Bearer '.length);
     const users = loadUserConfig();
+    if (!Array.isArray(users)) return false;
     return users.some(user => generateUserToken(user) === token);
   } else {
     const users = loadUserConfig();
+    if (!Array.isArray(users)) return false;
     const userHash = sha256(password);
-    return users.some(user => (
-      user.user.toLowerCase() === username.toLowerCase() && user.hash.toUpperCase() === userHash
-    ));
+    // A user may authenticate via env-var password (user.password) with no
+    // stored hash; the old code called user.hash.toUpperCase() unguarded
+    // and threw a TypeError on login for such users.
+    return users.some((user) => {
+      if (!user || !user.user || user.user.toLowerCase() !== username.toLowerCase()) return false;
+      let expectedHash = '';
+      if (user.hash) {
+        expectedHash = user.hash.toUpperCase();
+      } else if (user.password && process.env[user.password]) {
+        expectedHash = sha256(process.env[user.password]);
+      }
+      return expectedHash !== '' && expectedHash === userHash;
+    });
   }
 }
 
@@ -261,6 +272,12 @@ const app = express()
       });
     } catch (e) {
       printWarning(`Error running status check for ${req.url}\n`, e);
+      if (!res.headersSent) {
+        res.status(500).end(JSON.stringify({
+          successStatus: false,
+          message: `❌ Service check failed: ${e.message || 'unexpected error'}`,
+        }));
+      }
     }
   })
   // POST endpoint to run bulk link health checks from the config editor
@@ -296,7 +313,11 @@ const app = express()
   .use(ENDPOINTS.systemInfo, requireAuthOrLocal, (req, res) => {
     try {
       const results = systemInfo();
-      systemInfo.success = true;
+      // Was `systemInfo.success = true`, which set the flag on the
+      // function object instead of the response, so the SystemInfo
+      // widget (which checks response.data.success) always showed an
+      // error. Set it on the returned payload.
+      results.success = true;
       res.end(JSON.stringify(results));
     } catch (e) {
       res.end(JSON.stringify({ success: false, message: e }));

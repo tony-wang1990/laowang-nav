@@ -12,7 +12,7 @@
 [![Docker](https://img.shields.io/badge/GHCR-ready-2496ED?logo=docker)](https://github.com/tony-wang1990/laowang-nav/pkgs/container/laowang-nav)
 [![Stars](https://img.shields.io/github/stars/tony-wang1990/laowang-nav)](https://github.com/tony-wang1990/laowang-nav/stargazers)
 
-[在线演示](https://demo-nav.zeabur.app/) | [快速开始](#快速开始) | [功能特性](#功能特性) | [最近更新](#最近更新) | [部署方式](#部署方式)
+[在线演示](https://www.199060.xyz) | [备用演示](https://demo-nav.zeabur.app/) | [快速开始](#快速开始) | [功能特性](#功能特性) | [最近更新](#最近更新) | [部署方式](#部署方式)
 
 > **一句话：Dashy 的中文增强版——开箱即用的中文导航站，带链接健康巡检。**
 
@@ -57,16 +57,18 @@
 
 ### 在线演示
 
-[![Demo Site](https://img.shields.io/badge/Demo-demo--nav.zeabur.app-00d4aa?style=for-the-badge&logo=zeabur)](https://demo-nav.zeabur.app/)
+[![Demo Site](https://img.shields.io/badge/Demo-www.199060.xyz-00d4aa?style=for-the-badge)](https://www.199060.xyz)
+
+> 在线演示即作者本人的导航站（与上方截图一致的真实配置）。备用演示站：[demo-nav.zeabur.app](https://demo-nav.zeabur.app/)。
 
 > [!IMPORTANT]
-> 演示站首次访问可能需要 30-60 秒加载资源。页面完全打开后，浏览器会缓存静态文件，后续访问会明显更快。
+> 备用演示站（Zeabur）首次访问可能需要 30-60 秒加载资源。页面完全打开后，浏览器会缓存静态文件，后续访问会明显更快。
 
 ---
 
 ### 桌面端主页 - 单栏布局
 
-[![Desktop Homepage](docs/screenshots/demo-desktop.png)](https://demo-nav.zeabur.app/)
+[![Desktop Homepage](docs/screenshots/demo-desktop.png)](https://www.199060.xyz/)
 
 *集成搜索、天气、日期、主题和布局控制，适合作为浏览器主页或个人入口页。*
 
@@ -106,14 +108,24 @@
 - **图标健康检查**：在配置面板里扫描可疑图标 URL，例如 `http://` 混合内容、拼错的 `?xxx/favicon.ico`、`.html/favicon.ico`、多语言路径 favicon 等，并支持一键改为自动 favicon 或站点根目录 favicon。
 - **链接健康面板**：批量检测导航链接的 HTTP 状态、响应时间、重定向最终地址和 HTTPS 证书剩余天数。默认最多检测 300 个链接，8 并发，8 秒超时，跟随 5 次重定向。
 - **搜索和移动端体验**：桌面端支持站内快速筛选，移动端可切换 Baidu、Bing、Google 等搜索引擎。
-- **主题和自定义样式**：内置多套主题，支持自定义 CSS，适配桌面、平板和手机。
+- **智能天气小组件**：根据 IP 自动识别国内外用户，VVHan / oioweb / Open-Meteo 多源自动兜底，中英文自动切换。
+- **主题和自定义样式**：内置 43 套主题，支持自定义 CSS，适配桌面、平板和手机。
 - **常用小组件**：保留 Dashy 生态里的天气、RSS、GitHub、系统状态、Uptime Kuma、Pi-hole、Proxmox、价格行情等丰富组件。
+- **PWA 支持**：Service Worker 离线缓存，支持安装到桌面或手机主屏。
 - **Docker 友好部署**：提供 GHCR 镜像、一键安装脚本、Docker Compose、健康检查和 Watchtower 自动更新示例。
 - **依赖和构建优化**：升级核心依赖并加入安全 overrides，生产依赖 audit 已消除 high/critical；构建侧拆分 framework、vendor、editor、charts 等 chunk，降低单个包压力。
 
 ---
 
 ## 最近更新
+
+### 2026-12-05
+
+- 健壮性修复：状态检查增加 10 秒超时，目标服务挂起不再让请求永远等待；畸形 URL 参数返回友好错误，不再让请求挂起无响应。
+- 链接健康检查：畸形重定向 Location 头不再导致服务端崩溃，响应流异常也能正常返回单条结果。
+- 配置保存：备份失败时不再继续写入（避免丢配置），且每次保存最多返回一次响应；请求体缺少配置字符串时直接返回明确错误。
+- 修复系统信息小组件始终报错的问题：`success` 标志之前被写到了函数对象上，现在正确返回在响应里。
+- 程序化重建增加 10 分钟超时并收集 stderr，失败时能看到真实报错。
 
 ### 2026-11-24
 
@@ -201,6 +213,21 @@ docker compose up -d
 ```
 
 默认 Compose 文件会同时启动 `watchtower`，用于自动更新 `laowang-nav` 容器。
+
+> 首次启动时如果 `./user-data` 为空，镜像内自带的默认配置会自动初始化（构建时已备份为 `user-data-example`），无需手动下载 `conf.yml`；之后配置持久化在 `./user-data`，更新镜像不会丢失。访问 `http://localhost:8080`。
+
+### 环境变量
+
+| 变量 | 说明 |
+| --- | --- |
+| `PORT` / `HOST` | 监听端口 / 地址（Docker 内默认 `8080` / `0.0.0.0`） |
+| `ENABLE_HTTP_AUTH` + `appConfig.auth.users` | 启用 `conf.yml` 里的用户鉴权 |
+| `BASIC_AUTH_USERNAME` / `BASIC_AUTH_PASSWORD` | 启用环境变量式基础鉴权 |
+| `CORS_PROXY_ENABLED=1` | 开启 CORS 代理（默认关闭） |
+| `CORS_PROXY_ALLOWLIST` | CORS 代理目标白名单，逗号分隔（如 `api.example.com,stats.example.com`） |
+| `CORS_PROXY_ALLOW_PRIVATE=1` | 允许 CORS 代理访问已列入白名单的私网目标（默认拒绝） |
+| `NAV_ALLOW_PRIVATE_TARGETS=1` | 允许状态检查与链接健康检查检测私网 / 内网目标（默认拒绝） |
+| `VUE_APP_FONTAWESOME_KEY` | Font Awesome kit key（构建期环境变量，公开 key 专用） |
 
 ### 更新镜像
 

@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>舞台灯光与弱电运维速查</title>
+<style>
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --text:#1f2937; --muted:#6b7280;
+  --accent:#0e7490; --accent-soft:#ecfeff; --border:#e5e7eb;
+  --ok:#15803d; --ok-soft:#f0fdf4; --warn:#b45309; --warn-soft:#fffbeb;
+  --bad:#b91c1c; --bad-soft:#fef2f2; --radius:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+.wrap{max-width:960px;margin:0 auto;padding:20px 14px 48px}
+header{margin:6px 2px 18px}
+h1{font-size:24px;margin:0 0 4px;letter-spacing:.5px}
+.sub{color:var(--muted);font-size:13.5px;margin:0}
+.tabs{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}
+.tab{border:1px solid var(--border);background:#fff;color:var(--text);border-radius:999px;padding:9px 18px;font-size:15px;cursor:pointer}
+.tab.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.panel{display:none}
+.panel.active{display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.card h2{font-size:17px;margin:0 0 4px}
+.card h3{font-size:15px;margin:14px 0 6px}
+.hint{color:var(--muted);font-size:13px;margin:0 0 12px}
+label{display:block;font-size:13.5px;color:var(--muted);margin:10px 0 4px}
+input[type=number],select{width:100%;padding:10px 12px;font-size:16px;border:1px solid var(--border);border-radius:10px;background:#fff;color:var(--text)}
+input[type=number]:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.result{margin-top:14px;border-radius:10px;padding:12px 14px;background:var(--accent-soft);border:1px solid #a5f3fc;font-size:15px}
+.result b{font-size:19px}
+.result .line{margin:2px 0}
+.result.warn{background:var(--warn-soft);border-color:#fde68a}
+.result.bad{background:var(--bad-soft);border-color:#fecaca}
+.result.ok{background:var(--ok-soft);border-color:#bbf7d0}
+.mini{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+th,td{border:1px solid var(--border);padding:8px 10px;text-align:left}
+th{background:#f9fafb;font-weight:600}
+.scenario{border:1px solid var(--border);border-radius:var(--radius);background:#fff;padding:14px 16px;margin-bottom:12px}
+.scenario h3{margin:0 0 8px;font-size:16px}
+.scenario h3 span{color:var(--muted);font-weight:400;font-size:13px}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #f3f4f6;cursor:pointer}
+.check:first-of-type{border-top:none}
+.check input{width:19px;height:19px;margin-top:2px;accent-color:var(--accent);flex:none}
+.check.done span{color:var(--muted);text-decoration:line-through}
+.progress{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 2px 12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar{flex:1;min-width:160px;height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0%;transition:width .25s}
+.btn{border:1px solid var(--border);background:#fff;border-radius:999px;padding:8px 16px;font-size:14px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.note{font-size:13px;color:var(--muted);background:#f9fafb;border:1px dashed var(--border);border-radius:10px;padding:10px 12px;margin-top:12px}
+footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>舞台灯光与弱电运维速查</h1>
+  <p class="sub">DMX 通道计算 · 故障排查清单 · 弱电速查表 —— 崆峒胜境演艺管理部灯光组日常工具</p>
+</header>
+<nav class="tabs">
+  <button class="tab active" data-tab="dmx">DMX 通道计算</button>
+  <button class="tab" data-tab="fix">故障排查清单</button>
+  <button class="tab" data-tab="ref">弱电速查</button>
+</nav>
+
+<!-- ============ DMX ============ -->
+<section class="panel active" id="panel-dmx">
+  <div class="grid">
+    <div class="card">
+      <h2>灯具起始地址</h2>
+      <p class="hint">按顺序编址：第 N 台灯的起始地址 = (N-1) × 每台通道数 + 1</p>
+      <label>每台灯占用通道数</label>
+      <input type="number" id="a-ch" min="1" max="512" value="16" inputmode="numeric">
+      <label>灯具序号（第几台）</label>
+      <input type="number" id="a-n" min="1" max="512" value="1" inputmode="numeric">
+      <div class="result" id="a-out"></div>
+    </div>
+    <div class="card">
+      <h2>地址占用反查</h2>
+      <p class="hint">已知起始地址和通道数，算出这台灯占用的通道范围</p>
+      <label>起始地址（1–512）</label>
+      <input type="number" id="b-start" min="1" max="512" value="1" inputmode="numeric">
+      <label>占用通道数</label>
+      <input type="number" id="b-ch" min="1" max="512" value="16" inputmode="numeric">
+      <div class="result" id="b-out"></div>
+    </div>
+    <div class="card">
+      <h2>单宇宙可挂灯数</h2>
+      <p class="hint">一个 DMX 宇宙共 512 个通道，能串几台同型号灯</p>
+      <label>每台灯占用通道数</label>
+      <input type="number" id="c-ch" min="1" max="512" value="16" inputmode="numeric">
+      <div class="result" id="c-out"></div>
+    </div>
+    <div class="card">
+      <h2>常见灯具通道数</h2>
+      <p class="hint">编址前先确认灯具当前模式，不同模式通道数不同</p>
+      <table>
+        <tr><th>灯具</th><th>常见模式</th><th>通道数</th></tr>
+        <tr><td>LED PAR / 染色灯</td><td>4 / 6 / 8 通道</td><td>4–8</td></tr>
+        <tr><td>摇头光束灯</td><td>16 / 20 通道</td><td>16–20</td></tr>
+        <tr><td>摇头染色 / 洗墙</td><td>12 / 18 通道</td><td>12–18</td></tr>
+        <tr><td>激光灯</td><td>8 / 12 通道</td><td>8–12</td></tr>
+        <tr><td>烟机 / 雾机</td><td>1 / 2 通道</td><td>1–2</td></tr>
+        <tr><td>LED 频闪 / 效果灯</td><td>4 / 8 通道</td><td>4–8</td></tr>
+      </table>
+      <p class="mini">灯具换模式后通道数会变，编址前务必核对灯具菜单里的当前模式。</p>
+    </div>
+  </div>
+  <div class="note">DMX 规则速记：一个宇宙 512 通道，地址范围 1–512；同一宇宙内地址不能重叠；链路末端加 120Ω 终端电阻；单段线缆建议不超过 300 米，超长用分配器/中继。</div>
+</section>
+
+<!-- ============ 故障排查 ============ -->
+<section class="panel" id="panel-fix">
+  <div class="progress">
+    <div class="bar"><i id="bar-fill"></i></div>
+    <span id="bar-text" class="mini">已完成 0 / 0</span>
+    <button class="btn" id="btn-reset">全部重置</button>
+  </div>
+  <div id="scenarios"></div>
+  <div class="note">排查顺序建议：先电源、再信号、后设置。先确认“就这一台出问题，还是整条链路出问题”——单台问题多在灯具本身，整条链路问题多在信号线、分配器或控台输出。</div>
+</section>
+
+<!-- ============ 弱电速查 ============ -->
+<section class="panel" id="panel-ref">
+  <div class="grid">
+    <div class="card">
+      <h2>XLR 针脚定义</h2>
+      <table>
+        <tr><th>针脚</th><th>XLR 3 针（DMX）</th><th>XLR 5 针（DMX）</th></tr>
+        <tr><td>1</td><td>地 / 屏蔽</td><td>地 / 屏蔽</td></tr>
+        <tr><td>2</td><td>Data −（DMX−）</td><td>Data 1 −</td></tr>
+        <tr><td>3</td><td>Data +（DMX+）</td><td>Data 1 +</td></tr>
+        <tr><td>4</td><td>—</td><td>Data 2 −（备用/第二路）</td></tr>
+        <tr><td>5</td><td>—</td><td>Data 2 +（备用/第二路）</td></tr>
+      </table>
+      <p class="mini">2、3 脚接反灯具会无信号；焊接前用万用表通断档核对。</p>
+      <h3>RJ45 转 DMX（ESTA 常用）</h3>
+      <table>
+        <tr><th>针脚</th><th>定义</th></tr>
+        <tr><td>1</td><td>Data 1 +</td></tr>
+        <tr><td>2</td><td>Data 1 −</td></tr>
+        <tr><td>3 / 6</td><td>Data 2 + / −（可选）</td></tr>
+        <tr><td>7 / 8</td><td>信号地</td></tr>
+      </table>
+      <p class="mini">不同厂商的 RJ45 定义可能不同，接线前以灯具说明书为准。</p>
+    </div>
+    <div class="card">
+      <h2>线缆与接口速查</h2>
+      <table>
+        <tr><th>用途</th><th>线缆 / 接口</th><th>要点</th></tr>
+        <tr><td>DMX 信号</td><td>120Ω 双绞屏蔽线，XLR 3/5 针</td><td>不能用普通音频线代替；末端 120Ω 终端电阻</td></tr>
+        <tr><td>网络 / Art-Net</td><td>CAT5e / CAT6，RJ45</td><td>超五类起步；交换机千兆</td></tr>
+        <tr><td>灯具电源</td><td>电源线 + powerCON / 航空插头</td><td>核对功率与线径；防水接头拧紧</td></tr>
+        <tr><td>调光 / 0-10V</td><td>双绞线</td><td>与强电分开走线，防干扰</td></tr>
+        <tr><td>音频信号</td><td>卡侬 / 6.35 插头</td><td>平衡线抗干扰；别和电源线并行</td></tr>
+      </table>
+      <h3>DMX 链路规则</h3>
+      <table>
+        <tr><th>项目</th><th>数值</th></tr>
+        <tr><td>单宇宙通道</td><td>512</td></tr>
+        <tr><td>单段建议长度</td><td>≤ 300 米</td></tr>
+        <tr><td>单段建议灯数</td><td>≤ 32 台</td></tr>
+        <tr><td>终端电阻</td><td>120Ω（链路末端）</td></tr>
+        <tr><td>超长 / 多路</td><td>用 DMX 分配器/光电隔离器</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>电压与功率</h2>
+      <table>
+        <tr><th>项目</th><th>常用值</th></tr>
+        <tr><td>市电</td><td>AC 220V / 50Hz</td></tr>
+        <tr><td>低压直流</td><td>DC 12V / 24V（灯带、控制）</td></tr>
+        <tr><td>PoE 供电</td><td>48V（网络设备）</td></tr>
+        <tr><td>DMX 信号</td><td>RS-485 差分，约 ±1.5–5V</td></tr>
+        <tr><td>功率公式</td><td>P = U × I（W = V × A）</td></tr>
+      </table>
+      <h3>功率 / 电流速算</h3>
+      <p class="mini">220V 下：1000W ≈ 4.5A；2000W ≈ 9.1A；3000W ≈ 13.6A。空开与线径按总电流留 20% 余量。</p>
+      <label>总功率（W，220V）</label>
+      <input type="number" id="p-w" min="0" value="2000" inputmode="numeric">
+      <div class="result" id="p-out"></div>
+    </div>
+    <div class="card">
+      <h2>常用工具与备件</h2>
+      <table>
+        <tr><th>类别</th><th>清单</th></tr>
+        <tr><td>检测</td><td>万用表、DMX 测试仪、测电笔、网线测试仪</td></tr>
+        <tr><td>工具</td><td>螺丝刀套装、剥线钳、压线钳、焊台、电工胶布</td></tr>
+        <tr><td>备件</td><td>保险丝、120Ω 终端电阻、XLR 公母头、备用 DMX 线、灯泡/光源</td></tr>
+        <tr><td>安全</td><td>绝缘手套、断电挂牌、梯子防滑、登高安全带</td></tr>
+      </table>
+      <div class="note">上电操作前先确认断电；带电拔插 DMX 线容易烧接口；高空作业两人配合。</div>
+    </div>
+  </div>
+</section>
+<footer>单页离线工具 · 数据只保存在本机浏览器，不上传服务器</footer>
+</div>
+
+<script>
+// ---------- Tabs ----------
+document.querySelectorAll('.tab').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    document.querySelectorAll('.tab').forEach(function(b){ b.classList.remove('active'); });
+    document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('active'); });
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+});
+
+// ---------- DMX calculators ----------
+function num(id, def){
+  var v = parseInt(document.getElementById(id).value, 10);
+  return isNaN(v) ? def : v;
+}
+function setOut(id, html, cls){
+  var el = document.getElementById(id);
+  el.innerHTML = html;
+  el.className = 'result' + (cls ? ' ' + cls : '');
+}
+function calcA(){
+  var ch = num('a-ch', 16), n = num('a-n', 1);
+  if(ch < 1 || ch > 512 || n < 1){ setOut('a-out','请输入 1–512 之间的有效数字。','bad'); return; }
+  var start = (n - 1) * ch + 1, end = start + ch - 1;
+  if(start > 512){
+    setOut('a-out','<div class="line">第 <b>' + n + '</b> 台灯起始地址已超出 512，<b>放不进这个宇宙</b>。</div><div class="line mini">建议：减少每台通道数，或把这台灯编到下一个宇宙。</div>','bad');
+  } else if(end > 512){
+    setOut('a-out','<div class="line">第 <b>' + n + '</b> 台灯起始地址 <b>' + start + '</b>，但占用到 ' + end + '，<b>超出 512 上限 ' + (end - 512) + ' 个通道</b>。</div><div class="line mini">这台灯只能用到 ' + (512 - start + 1) + ' 个通道，剩余通道需编到下一个宇宙。</div>','warn');
+  } else {
+    setOut('a-out','<div class="line">第 <b>' + n + '</b> 台灯起始地址：<b>' + start + '</b></div><div class="line">占用通道：' + start + ' – ' + end + '（共 ' + ch + ' 个）</div><div class="line mini">宇宙剩余通道：' + (512 - end) + ' 个</div>','ok');
+  }
+}
+function calcB(){
+  var s = num('b-start', 1), ch = num('b-ch', 16);
+  if(s < 1 || s > 512 || ch < 1){ setOut('b-out','请输入有效数字（起始地址 1–512）。','bad'); return; }
+  var end = s + ch - 1;
+  if(end > 512){
+    setOut('b-out','<div class="line">占用通道：<b>' + s + ' – ' + end + '</b>，<b>超出 512 上限 ' + (end - 512) + ' 个通道</b>。</div><div class="line mini">请把起始地址改小，或减少通道数。</div>','bad');
+  } else {
+    setOut('b-out','<div class="line">占用通道：<b>' + s + ' – ' + end + '</b>（共 ' + ch + ' 个）</div><div class="line">下一台灯可用的起始地址：<b>' + (end + 1) + '</b></div>','ok');
+  }
+}
+function calcC(){
+  var ch = num('c-ch', 16);
+  if(ch < 1 || ch > 512){ setOut('c-out','请输入 1–512 之间的通道数。','bad'); return; }
+  var count = Math.floor(512 / ch), used = count * ch, rest = 512 - used;
+  setOut('c-out','<div class="line">单宇宙可挂：<b>' + count + ' 台</b></div><div class="line">占用通道：' + used + ' 个，剩余：' + rest + ' 个</div>' + (rest > 0 && rest < ch ? '<div class="line mini">剩余 ' + rest + ' 个通道不够再挂一台，可用来挂小通道设备（如烟机 1–2 通道）。</div>' : ''),'ok');
+}
+function calcP(){
+  var w = parseFloat(document.getElementById('p-w').value);
+  if(isNaN(w) || w < 0){ setOut('p-out','请输入总功率。','bad'); return; }
+  var a = (w / 220).toFixed(1);
+  setOut('p-out','<div class="line"><b>' + w + 'W</b> 在 220V 下电流约 <b>' + a + 'A</b></div><div class="line mini">建议空开按 ' + (Math.ceil(w / 220 * 1.2)) + 'A 以上选型（留 20% 余量）。</div>','ok');
+}
+['a-ch','a-n'].forEach(function(id){ document.getElementById(id).addEventListener('input', calcA); });
+['b-start','b-ch'].forEach(function(id){ document.getElementById(id).addEventListener('input', calcB); });
+document.getElementById('c-ch').addEventListener('input', calcC);
+document.getElementById('p-w').addEventListener('input', calcP);
+calcA(); calcB(); calcC(); calcP();
+
+// ---------- Troubleshooting checklist ----------
+var SCENARIOS = [
+  {title:'灯具不亮', sub:'单台 / 整排', items:[
+    '确认灯具电源已接通，电源指示灯亮',
+    '检查空开 / 保险丝是否跳闸或烧断',
+    '换一根确认好的电源线 / 换个插座测试',
+    '检查灯泡 / 光源是否损坏（换备件测试）',
+    '核对 DMX 起始地址与控台通道是否一致',
+    '检查信号线是否插紧、针脚是否弯曲氧化',
+    '把灯具接到确认正常的信号口测试'
+  ]},
+  {title:'灯具闪烁 / 乱闪', sub:'信号干扰常见', items:[
+    '检查信号线是否为 120Ω DMX 线（不用音频线）',
+    '链路末端加 120Ω 终端电阻',
+    '检查是否有地址冲突（两台灯地址重叠）',
+    '信号线与电源线分开走，避免并行',
+    '换一根信号线，排除线缆内部断裂',
+    '检查分配器 / 光电隔离器是否工作正常'
+  ]},
+  {title:'DMX 信号失控 / 中断', sub:'整条链路', items:[
+    '确认控台 DMX 输出口工作正常（换口测试）',
+    '从控台开始逐段排查，定位断点位置',
+    '检查分配器输入 / 输出指示灯',
+    '检查 XLR 接头焊接点是否脱焊、虚焊',
+    '单段线缆超过 300 米时加分配器/中继',
+    '重启控台与灯具，排除软件死机'
+  ]},
+  {title:'颜色异常 / 不准', sub:'染色类灯具', items:[
+    '核对灯具模式（通道数）与控台配置一致',
+    '检查 RGB / CMY 通道映射是否错位',
+    '确认色温 / 白平衡设置正确',
+    '换一台同型号灯对比，排除灯具本身故障',
+    '检查灯具菜单里的色彩校准 / 出厂设置'
+  ]},
+  {title:'摇头灯不动 / 错位', sub:'摇头类灯具', items:[
+    '执行灯具复位（Reset / Home）',
+    '检查 Pan / Tilt 通道地址是否正确',
+    '确认灯具未被机械卡住（线缆、吊挂）',
+    '检查电机 / 皮带是否有异响或打滑',
+    '断电重启，观察自检过程是否正常',
+    '检查灯具固件版本，必要时升级'
+  ]},
+  {title:'调光 / 频闪异常', sub:'调光与效果', items:[
+    '核对调光通道与调光曲线设置',
+    '检查频闪通道数值范围是否正确',
+    '确认灯具调光模式（线性/指数）一致',
+    '检查电源电压是否稳定（万用表测量）',
+    '排除控台推杆 / 编程错误'
+  ]},
+  {title:'电源跳闸 / 过载', sub:'安全优先', items:[
+    '断电后统计该回路总功率与电流',
+    '检查空开额定电流是否足够（留 20% 余量）',
+    '分路供电，别把大功率灯全挂一路',
+    '检查线缆线径与接头是否发热',
+    '排查短路：逐路合闸定位故障回路',
+    '确认接地良好，漏保动作先查漏电'
+  ]}
+];
+var LS_KEY = 'lighting-checklist-v1';
+var state = {};
+try { state = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch(e){ state = {}; }
+function renderScenarios(){
+  var box = document.getElementById('scenarios');
+  box.innerHTML = '';
+  SCENARIOS.forEach(function(sc, si){
+    var div = document.createElement('div');
+    div.className = 'scenario';
+    var h = document.createElement('h3');
+    h.textContent = sc.title + ' ';
+    var sp = document.createElement('span');
+    sp.textContent = sc.sub;
+    h.appendChild(sp);
+    div.appendChild(h);
+    sc.items.forEach(function(it, ii){
+      var key = si + '-' + ii;
+      var lab = document.createElement('label');
+      lab.className = 'check' + (state[key] ? ' done' : '');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!state[key];
+      cb.addEventListener('change', function(){
+        state[key] = cb.checked;
+        lab.classList.toggle('done', cb.checked);
+        try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e){}
+        updateProgress();
+      });
+      var span = document.createElement('span');
+      span.textContent = it;
+      lab.appendChild(cb); lab.appendChild(span);
+      div.appendChild(lab);
+    });
+    box.appendChild(div);
+  });
+  updateProgress();
+}
+function updateProgress(){
+  var total = 0, done = 0;
+  SCENARIOS.forEach(function(sc, si){
+    sc.items.forEach(function(it, ii){ total++; if(state[si + '-' + ii]) done++; });
+  });
+  document.getElementById('bar-fill').style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+  document.getElementById('bar-text').textContent = '已完成 ' + done + ' / ' + total;
+}
+document.getElementById('btn-reset').addEventListener('click', function(){
+  state = {};
+  try { localStorage.removeItem(LS_KEY); } catch(e){}
+  renderScenarios();
+});
+renderScenarios();
+</script>
+</body>
+</html>
