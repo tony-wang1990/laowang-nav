@@ -59,7 +59,7 @@
 
 [![Demo Site](https://img.shields.io/badge/Demo-www.199060.xyz-00d4aa?style=for-the-badge)](https://www.199060.xyz)
 
-> 在线演示即作者本人的导航站（与上方截图一致的真实配置）。备用演示站：[demo-nav.zeabur.app](https://demo-nav.zeabur.app/)。
+> 在线演示即作者本人的导航站（与上方截图一致的真实配置）。演示站（带演示数据）：[nav-demo.199060.xyz](https://nav-demo.199060.xyz)。备用演示站：[demo-nav.zeabur.app](https://demo-nav.zeabur.app/)。
 
 > [!IMPORTANT]
 > 备用演示站（Zeabur）首次访问可能需要 30-60 秒加载资源。页面完全打开后，浏览器会缓存静态文件，后续访问会明显更快。
