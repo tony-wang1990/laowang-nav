@@ -5,6 +5,9 @@
       <a :href="projectUrl">LaoWang Nav</a> is a personal dashboard.
       © <a :href="authorUrl">{{authorName}}</a> {{currentYear}}.
       · <router-link to="/node-probe">节点检测</router-link>
+      · <a href="/about/">关于</a>
+      · <a href="/contact/">联系</a>
+      · <a href="/privacy/">隐私政策</a>
     </span>
   </footer>
 </template>
