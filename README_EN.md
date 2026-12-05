@@ -99,6 +99,7 @@
 
 ### 2026-12-05
 
+- Added **stage lighting & low-voltage ops cheat sheet** (single-page tool): DMX calculator, fault checklist, low-voltage reference, at `public/lighting-tool/` and served at `/lighting-tool/`.
 - Robustness fixes: 10s timeout on status checks; malformed URL parameters now return a friendly error instead of hanging the request; malformed redirect `Location` headers no longer crash the server during link health checks; config save stops after a backup failure and renders at most one response; fixed the System Info widget always showing an error; programmatic rebuilds now have a 10-minute timeout and capture stderr.
 
 ### 2026-11-24
