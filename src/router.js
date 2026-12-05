@@ -104,6 +104,12 @@ const router = new Router({
       component: () => import('./views/About.vue'),
       meta: makeMetaTags('About LaoWang Nav'),
     },
+    { // Dual-line node probe page (Phoenix + Zurich latency)
+      path: routePaths.nodeProbe,
+      name: 'node-probe',
+      component: () => import('./views/NodeProbe.vue'),
+      meta: makeMetaTags('Node Probe'),
+    },
     { // The export config page
       path: routePaths.download,
       name: 'download',

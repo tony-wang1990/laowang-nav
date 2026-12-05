@@ -89,6 +89,7 @@ const linkHealthCheck = require('./services/link-health-check');
 const saveConfig = require('./services/save-config'); // Saves users new conf.yml to file-system
 const rebuild = require('./services/rebuild-app'); // A script to programmatically trigger a build
 const systemInfo = require('./services/system-info'); // Basic system info, for resource widget
+const nodeProbe = require('./services/node-probe'); // Dual-line latency probe (Phoenix + Zurich)
 const sslServer = require('./services/ssl-server'); // TLS-enabled web server
 const corsProxy = require('./services/cors-proxy'); // Enables API requests to CORS-blocked services
 const getUser = require('./services/get-user'); // Enables server side user lookup
@@ -334,6 +335,16 @@ const app = express()
     } catch (e) {
       res.end(JSON.stringify({ success: false, message: e }));
     }
+  })
+  // GET endpoint to return dual-line node probe results (Phoenix + Zurich).
+  // Public read-only latency data, no auth needed (demo feature).
+  .use(ENDPOINTS.nodeProbe, (req, res) => {
+    nodeProbe().then((results) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(results));
+    }).catch((e) => {
+      res.status(500).end(JSON.stringify({ success: false, message: e.message }));
+    });
   })
   // GET endpoint to return user info
   .use(ENDPOINTS.getUser, (req, res) => {
